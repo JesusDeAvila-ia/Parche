@@ -69,7 +69,8 @@ function renderCart(){
 function renderPeople(){
  const ps=state.people, l=ledger();
  return head("Personas",ps.filter(p=>p.status==="confirmed").length+" confirmados · "+ps.length+" registrados",canWrite()?button("+ Agregar","person-new","","btn primary small"):"")+
- card(ps.map(p=>'<div class="item"><div class="row"><div class="avatar">'+E(p.name.trim()[0]?.toUpperCase()||"?")+'</div><div class="item-main"><h3>'+E(p.name)+(p.mine?" (tú)":"")+'</h3><small>'+E(roleLabel(p))+' · '+statLabel(p)+'</small>'+(p.linked?"":'<small>Sin vincular a la app</small>')+'</div><div class="right"><strong class="'+(l[p.id]?.balance<0?"negative":"positive")+'">'+(l[p.id]?.balance<0?"−":"")+money(Math.abs(l[p.id]?.balance||0))+'</strong></div></div>'+(canWrite()?'<div class="actions">'+button("Editar","person-edit",'data-id="'+p.id+'"',"btn small")+(p.linked?"":button("Invitar","claim",'data-id="'+p.id+'"',"btn small"))+(state.manager&&p.linked&&p.kind==="regular"&&p.status!=="cancelled"?button(p.role==="organizer"?"Hacer participante":"Hacer organizador","role",'data-id="'+p.id+'" data-role="'+(p.role==="organizer"?"member":"organizer")+'"',"btn small subtle"):"")+'</div>':"")+'</div>').join("")||empty("Sin participantes","Agrega personas o comparte el código."))+
+ (state.manager?card(head("Organizadores",ps.filter(p=>p.role==="organizer"&&p.status!=="cancelled").map(p=>p.name).join(", "),button("Gestionar","organizers","","btn small"))):"")+
+ card(ps.map(p=>'<div class="item"><div class="row"><div class="avatar">'+E(p.name.trim()[0]?.toUpperCase()||"?")+'</div><div class="item-main"><h3>'+E(p.name)+(p.mine?" (tú)":"")+'</h3><small>'+E(roleLabel(p))+' · '+statLabel(p)+'</small>'+(p.linked?"":'<small>Sin vincular a la app</small>')+'</div><div class="right"><strong class="'+(l[p.id]?.balance<0?"negative":"positive")+'">'+(l[p.id]?.balance<0?"−":"")+money(Math.abs(l[p.id]?.balance||0))+'</strong></div></div>'+(canWrite()?'<div class="actions">'+button("Editar","person-edit",'data-id="'+p.id+'"',"btn small")+(p.linked?"":button("Invitar","claim",'data-id="'+p.id+'"',"btn small"))+(state.manager&&p.status!=="cancelled"?button(p.role==="organizer"?"Hacer participante":"Hacer organizador","role",'data-id="'+p.id+'" data-role="'+(p.role==="organizer"?"member":"organizer")+'"',"btn small subtle"):"")+'</div>':"")+'</div>').join("")||empty("Sin participantes","Agrega personas o comparte el código."))+
  (canWrite()?button("Compartir código "+state.event.code,"copy-code","","btn full"):"");
 }
 function renderAccounts(){
@@ -153,9 +154,13 @@ function assessmentForm(){
  modal("Cuota de incorporación",field("¿Quién aporta?",select("debtor",peopleOpts("",p=>p.status!=="cancelled")))+field("Valor a aportar (COP)",input("amount","","","number",'required min="1" step="1"'))+
  '<div class="form-section"><h3>¿Quién recibe el crédito?</h3><p class="hint">Selecciona los que ya aportaron, o al responsable del fondo común. La cuota se reparte entre los seleccionados sin tocar compras anteriores.</p>'+state.people.map(p=>'<label class="checkline"><input type="checkbox" name="credit" value="'+p.id+'"> '+E(p.name)+'</label>').join("")+'</div>'+field("Concepto",input("note","Cuota de incorporación")),"Asignar cuota","assessment");
 }
+function profileForm(){
+ if(!profile)return;
+ modal("Editar mi perfil",field("Nombre",input("name",profile.name||"","Tu nombre","text",'required maxlength="80" autocomplete="name"'))+'<p class="hint">Este nombre aparecerá en tus eventos. Tus permisos y cuentas no cambiarán.</p>',"Guardar cambios","profile_save");
+}
 function account(){
  if(!profile){modal("Acceso",button("Recuperar con mi clave","login","","btn full")+button("Activar administrador","admin-setup","","btn full"),"");return}
- modal("Mi acceso",'<p><strong>'+E(profile.name)+'</strong> · '+(profile.admin?"Administrador":"Participante")+'</p><p>Tu clave personal permite recuperar tus eventos en otro teléfono. Guárdala en un lugar privado.</p>'+button("Copiar clave privada","copy-key","","btn full")+(state?.manager?button("Administrar evento","manage","","btn full"):"")+button("Cerrar sesión","logout","","btn full subtle"),"");
+ modal("Mi acceso",'<p><strong>'+E(profile.name)+'</strong> · '+(profile.admin?"Administrador":"Participante")+'</p><p>Tu clave personal permite recuperar tus eventos en otro teléfono. Guárdala en un lugar privado.</p>'+button("Editar mi perfil","profile-edit","","btn full primary")+button("Copiar clave privada","copy-key","","btn full")+(state?.manager?button("Administrar evento","manage","","btn full"):"")+button("Cerrar sesión","logout","","btn full subtle"),"");
 }
 function login(){modal("Recuperar acceso",field("Clave privada",input("key","","Pega tu clave personal","password",'required autocomplete="off" maxlength="64"')),"Entrar","login")}
 function joinForm(){
@@ -166,9 +171,15 @@ async function adminSetup(){
  const k=randomKey(),buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(k)),hash=Array.from(new Uint8Array(buf),v=>v.toString(16).padStart(2,"0")).join("");
  modal("Activar administrador",'<p>Solo el propietario del proyecto Supabase puede activar una cuenta administrativa.</p><div class="notice">Primera activación: guarda la clave personal. Luego registra su huella en la tabla privada <code>parche_private.accounts</code> desde el panel del proyecto.</div>'+'<div class="secret">'+E(hash)+'</div>'+button("1. Copiar y guardar mi clave","copy-setup-key","","btn full")+button("2. Copiar instrucción de activación","copy-setup-sql",'data-hash="'+hash+'"',"btn full")+'<a class="btn full" href="https://supabase.com/dashboard/project/inkzygpshfcgkgnvqvdk/sql/new" target="_blank" rel="noopener">3. Abrir SQL Editor en Supabase</a><p class="hint">Pega y ejecuta la instrucción copiada con Run. Después regresa a esta pantalla y pulsa el botón inferior. No compartas la clave privada con nadie.</p>',"Ya activé mi cuenta","setup-login",{setupKey:k});
 }
+function organizers(){
+ if(!state?.manager){toast("Solo el organizador o administrador",true);return}
+ const ps=state.people.filter(p=>p.status!=="cancelled"), os=ps.filter(p=>p.role==="organizer");
+ const row=p=>'<div class="row"><div class="item-main"><strong>'+E(p.name)+(p.mine?" (tú)":"")+'</strong><small>'+(p.linked?"Acceso activo":"Pendiente de vincular su invitación personal")+'</small></div>'+(state.event.closed?"":p.role==="organizer"?button("Quitar","role",'data-id="'+p.id+'" data-role="member"',"btn small subtle"):button("Asignar","role",'data-id="'+p.id+'" data-role="organizer"',"btn small primary"))+'</div>';
+ modal("Organizadores",'<p class="hint">Puedes tener varios organizadores. Sus permisos son independientes de quién paga. Debe quedar al menos un organizador vinculado al evento.</p>'+card(head("Organizadores",os.length+" asignados")+os.map(row).join(""))+card(head("Otras personas","")+ (ps.filter(p=>p.role!=="organizer").map(row).join("")||empty("Sin otras personas","Agrega participantes desde Personas.")))+'<p class="hint">Si alguien aún no se ha unido, comparte su invitación personal desde Personas para activar sus permisos.</p>',"");
+}
 function manage(){
  if(!state?.manager){toast("Solo el organizador",true);return}
- modal("Administrar evento",button("Editar datos","event-edit","","btn full")+button("Renovar código de entrada","rotate","","btn full")+button(state.event.closed?"Reabrir evento":"Cerrar evento",state.event.closed?"reopen":"close","","btn full")+button("Historial de cambios","history","","btn full")+button("Copiar resumen de cuentas","share-summary","","btn full"),"");
+ modal("Administrar evento",button("Editar datos","event-edit","","btn full")+button("Organizadores ("+state.people.filter(p=>p.role==="organizer"&&p.status!=="cancelled").length+")","organizers","","btn full")+button("Renovar código de entrada","rotate","","btn full")+button(state.event.closed?"Reabrir evento":"Cerrar evento",state.event.closed?"reopen":"close","","btn full")+button("Historial de cambios","history","","btn full")+button("Copiar resumen de cuentas","share-summary","","btn full"),"");
 }
 async function copy(s){try{await navigator.clipboard.writeText(s);toast("Copiado")}catch{prompt("Copia este texto:",s)}}
 function shareClaim(s){const link=location.origin+location.pathname+"#code="+state.event.code+"&claim="+s.claim;claimLink=link;modal("Invitación personal",'<p>Envía este enlace a la persona para que se vincule a su registro, sin duplicar su nombre.</p><div class="secret">'+E(link)+'</div>'+button("Copiar invitación","copy-claim","","btn full"),"")}
@@ -187,6 +198,17 @@ document.addEventListener("submit",async e=>{
  if(kind==="join"){await enter(key||randomKey(),"join",{code:String(vals.code).trim().toUpperCase(),name:String(vals.name).trim(),claim:vals.claim||""});return}
  if(kind==="login"){await enter(String(vals.key).trim().toLowerCase(),"login");return}
  if(kind==="setup-login"){await enter(dlg.dataset.setupKey,"login");return}
+ if(kind==="profile_save"){
+   busy=true;
+   try{
+     const updated=await rpc("profile_save",{name:String(vals.name||"").trim()});
+     profile={name:updated.name,admin:updated.admin};
+     closeModal();
+     if(state){try{state=await rpc("get",{event:state.event.id})}catch{const own=state.people.find(p=>p.mine);if(own)own.name=updated.name;}}
+     render();toast("Perfil actualizado");
+   }catch(err){toast(err.message,true)}finally{busy=false}
+   return;
+ }
  if(kind==="create"){busy=true;try{const s=await rpc("create",vals);closeModal();state=s;tab="home";render();toast("Evento creado")}catch(err){toast(err.message,true)}finally{busy=false}return}
  if(!state)return;
  if(dlg.dataset.id){vals.id=dlg.dataset.id;vals.revision=Number(dlg.dataset.revision||0)}
@@ -214,7 +236,7 @@ document.addEventListener("input",e=>{if(e.target.name==="code")e.target.value=e
 document.addEventListener("change",e=>{
  if(e.target.name==="kind"&&$("#sponsor-wrap"))$("#sponsor-wrap").hidden=e.target.value!=="sponsored";
  if(e.target.name==="budget_id"&&e.target.value&&$("#editor")?.dataset.kind==="purchase_save"){
-  const b=state.budget.find(x=>x.id===e.target.value),f=$("#editor");if(b){f.name.value=b.name;f.category.value=b.category;f.unit.value=b.unit;f.quantity.value=Math.max(0,Number(b.quantity)-sum(purchases().filter(p=>p.budget_id===b.id),p=>p.quantity))||1;}
+  const b=state.budget.find(x=>x.id===e.target.value),f=$("#editor");if(b){f.elements.namedItem("name").value=b.name;f.category.value=b.category;f.unit.value=b.unit;f.quantity.value=Math.max(0,Number(b.quantity)-sum(purchases().filter(p=>p.budget_id===b.id),p=>p.quantity))||1;}
  }updatePurchase()
 });
 document.addEventListener("click",async e=>{
@@ -224,6 +246,8 @@ document.addEventListener("click",async e=>{
  if(a==="open")return await openEvent(id);
  if(a==="tab"){tab=b.dataset.tab;render();window.scrollTo(0,0);return}
  if(a==="account")return account();
+ if(a==="profile-edit")return profileForm();
+ if(a==="organizers")return organizers();
  if(a==="login")return login();
  if(a==="admin-setup")return await adminSetup();
  if(a==="join")return joinForm();
@@ -251,7 +275,7 @@ document.addEventListener("click",async e=>{
  if(a==="history"){modal("Historial",state.history.map(h=>'<div class="row"><div><strong>'+E(h.detail)+'</strong><small>'+E(h.actor)+' · '+new Date(h.created_at).toLocaleString("es-CO")+'</small></div></div>').join("")||empty("Sin cambios",""),"");return}
  if(a==="share-summary"){const l=ledger(),s=metrics();return copy("🎉 "+state.event.name+"\nPresupuesto: "+money(s.planned)+"\nComprado: "+money(s.spent)+"\nSin repartir: "+money(s.unallocated)+"\n\nCuentas:\n"+Object.values(l).map(x=>name(x.id)+": "+(x.balance<0?"paga ":x.balance>0?"recibe ":"al día ")+money(Math.abs(x.balance))).join("\n")+"\n\nTransferencias sugeridas:\n"+settlement(l).map(x=>name(x.sender)+" → "+name(x.recipient)+": "+money(x.amount)).join("\n"))}
  if(a==="claim"){if(confirm("Generar una nueva invitación personal para "+name(id)+"?"))await change("claim",{id});return}
- if(a==="role"){if(confirm("¿Cambiar rol de "+name(id)+"?"))await change("role",{id,role:b.dataset.role});return}
+ if(a==="role"){if(confirm((b.dataset.role==="organizer"?"¿Asignar a ":"¿Retirar como organizador a ")+name(id)+(b.dataset.role==="organizer"?" como organizador?":"?"))){const fromPanel=dlg.open&&dlg.querySelector(".modal-head h2")?.textContent==="Organizadores";await change("role",{id,role:b.dataset.role});if(fromPanel)organizers();}return}
  const mutations={"budget-archive":["budget_archive","¿Retirar este producto del presupuesto? Las compras se conservan."],"purchase-void":["purchase_void","¿Anular la compra? Cambiarán los saldos."],"confirm-transfer":["confirm_transfer","¿Confirmas que recibiste el dinero?"],"void-transfer":["void_transfer","¿Anular este pago?"],"void-assessment":["void_assessment","¿Anular esta cuota?"],"close":["close","¿Cerrar el evento? Se bloquean compras y cambios de personas."],"reopen":["reopen","¿Reabrir evento?"],"rotate":["rotate","¿Cambiar el código? El anterior dejará de funcionar."]};
  if(mutations[a]&&confirm(mutations[a][1]))await change(mutations[a][0],id?{id}:{});
  }catch(err){toast(err.message,true)}
