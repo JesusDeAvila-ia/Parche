@@ -85,7 +85,7 @@ function renderAccounts(){
 }
 function renderList(){
  const hash=new URLSearchParams(location.hash.slice(1)),code=hash.get("code")||"";
- if(!profile){root.innerHTML=header()+'<main class="landing"><div class="landing-hero"><div class="brandmark large">P</div><h1>El parche, organizado.</h1><p>Compras, amigos y cuentas claras.</p></div>'+card('<h2>Únete a tu evento</h2><form id="join-form">'+field("Código del evento",input("code",code,"ABCDEF","text",'required maxlength="6" minlength="6" autocomplete="off" autocapitalize="characters" class="codeinput"'))+field("Tu nombre",input("name","","Ej. Laura","text",'maxlength="80" required'))+(hash.get("claim")?'<input type="hidden" name="claim" value="'+A(hash.get("claim"))+'"><small>Invitación personal</small>':"")+'<button class="btn primary full" type="submit">Entrar</button></form>')+card(head("¿Ya tienes acceso?","", "")+button("Recuperar con mi clave","login","","btn full")+button("Activar administrador","admin-setup","","btn full subtle"))+'</main>';return}
+ if(!profile){root.innerHTML=header()+'<main class="landing"><div class="landing-hero"><div class="brandmark large">P</div><h1>El parche, organizado.</h1><p>Compras, amigos y cuentas claras.</p></div>'+card('<h2>Únete a tu evento</h2><form id="join-form">'+field("Código del evento",input("code",code,"ABCDEF","text",'required maxlength="6" minlength="6" autocomplete="off" autocapitalize="characters" class="codeinput"'))+field("Tu nombre",input("name","","Ej. Laura","text",'maxlength="80" required'))+(hash.get("claim")?'<input type="hidden" name="claim" value="'+A(hash.get("claim"))+'"><small>Invitación personal</small>':"")+'<button class="btn primary full" type="submit">Entrar</button></form>')+card(head("¿Ya tienes acceso?","", "")+button("Entrar con usuario y PIN","pin-login","","btn full primary")+button("Recuperar con clave anterior","login","","btn full subtle")+button("Activar administrador","admin-setup","","btn full subtle"))+'</main>';return}
  root.innerHTML=header()+'<main><div class="welcome"><p>Hola, '+E(profile.name)+'</p><h1>Mis eventos</h1></div><div class="quick">'+(profile.admin?button("+ Crear evento","event-new","","btn primary"):"")+button("Unirse a un evento","join","","btn")+'</div>'+ (list.length?list.map(e=>'<button class="event-card" data-action="open" data-id="'+e.id+'"><div><span class="tiny">'+(e.closed?"Cerrado":"Abierto")+'</span><h3>'+E(e.name)+'</h3><small>'+e.count+' personas'+(e.event_date?" · "+E(e.event_date):"")+'</small></div><div class="right"><strong>'+money(e.spent)+'</strong><span>›</span></div></button>').join(""):empty("Todavía no tienes eventos",profile.admin?"Crea el primer parche y comparte su código.":"Pide a tus amigos el código del evento."))+'</main>';
 }
 function render(){
@@ -159,10 +159,26 @@ function profileForm(){
  modal("Editar mi perfil",field("Nombre",input("name",profile.name||"","Tu nombre","text",'required maxlength="80" autocomplete="name"'))+'<p class="hint">Este nombre aparecerá en tus eventos. Tus permisos y cuentas no cambiarán.</p>',"Guardar cambios","profile_save");
 }
 function account(){
- if(!profile){modal("Acceso",button("Recuperar con mi clave","login","","btn full")+button("Activar administrador","admin-setup","","btn full"),"");return}
- modal("Mi acceso",'<p><strong>'+E(profile.name)+'</strong> · '+(profile.admin?"Administrador":"Participante")+'</p><p>Tu clave personal permite recuperar tus eventos en otro teléfono. Guárdala en un lugar privado.</p>'+button("Editar mi perfil","profile-edit","","btn full primary")+button("Copiar clave privada","copy-key","","btn full")+(state?.manager?button("Administrar evento","manage","","btn full"):"")+button("Cerrar sesión","logout","","btn full subtle"),"");
+ if(!profile){modal("Acceso",button("Entrar con usuario y PIN","pin-login","","btn full primary")+button("Recuperar con clave anterior","login","","btn full subtle")+button("Activar administrador","admin-setup","","btn full subtle"),"");return}
+ modal("Mi acceso",'<p><strong>'+E(profile.name)+'</strong> · '+(profile.admin?"Administrador":"Participante")+'</p>'+(profile.pin_enabled?'<p class="hint">Usuario: <strong>'+E(profile.username)+'</strong> · PIN configurado</p>':'<p class="hint">Configura tu usuario y PIN para recuperar el acceso desde otro teléfono.</p>')+button(profile.pin_enabled?"Cambiar usuario o PIN":"Configurar usuario y PIN","pin-setup","","btn full primary")+button("Editar mi perfil","profile-edit","","btn full")+(!profile.pin_enabled?button("Copiar clave de respaldo","copy-key","","btn full subtle"):"")+(state?.manager?button("Administrar evento","manage","","btn full"):"")+button("Cerrar sesión","logout","","btn full subtle"),"");
 }
-function login(){modal("Recuperar acceso",field("Clave privada",input("key","","Pega tu clave personal","password",'required autocomplete="off" maxlength="64"')),"Entrar","login")}
+function pinSetup(){
+ if(!profile)return;
+ const n=profile.admin?8:6;
+ modal(profile.pin_enabled?"Cambiar usuario o PIN":"Configurar mi acceso",
+ '<p class="hint">Este teléfono seguirá conectado. El usuario y PIN te permiten entrar desde otro dispositivo.</p>'+
+ field("Usuario",input("username",profile.username||"","Ej. ana.perez","text",'required minlength="3" maxlength="24" pattern="[a-zA-Z0-9][a-zA-Z0-9._\\-]{2,23}" autocomplete="username" autocapitalize="none" spellcheck="false"'))+
+ (profile.pin_enabled?field("PIN actual",input("current_pin","","","password",'required inputmode="numeric" pattern="[0-9]{6,8}" maxlength="8" autocomplete="current-password"')):"")+
+ field("Nuevo PIN de "+n+" dígitos",input("pin","","","password",'required inputmode="numeric" pattern="[0-9]{'+n+'}" minlength="'+n+'" maxlength="'+n+'" autocomplete="new-password"'))+
+ field("Confirmar PIN",input("pin_confirm","","","password",'required inputmode="numeric" pattern="[0-9]{'+n+'}" maxlength="'+n+'" autocomplete="new-password"'))+
+ '<p class="hint">No compartas el PIN. Si lo cambias, las otras sesiones iniciadas con PIN se cerrarán.</p>',"Guardar acceso","pin_setup");
+}
+function pinLogin(){
+ modal("Entrar a Parche",field("Usuario",input("username","","","text",'required maxlength="24" autocapitalize="none" autocomplete="username" spellcheck="false"'))+
+ field("PIN",input("pin","","","password",'required inputmode="numeric" pattern="[0-9]{6,8}" minlength="6" maxlength="8" autocomplete="current-password"'))+
+ '<p class="hint">Tu sesión se guardará en este dispositivo.</p>',"Entrar","pin_login");
+}
+function login(){modal("Recuperar acceso",field("Clave privada anterior",input("key","","Pega tu clave personal","password",'required autocomplete="off" maxlength="64"')),"Entrar","login")}
 function joinForm(){
  const h=new URLSearchParams(location.hash.slice(1));
  modal("Unirse a un evento",field("Código de 6 letras",input("code",h.get("code")||"","ABCDEF","text",'required maxlength="6" minlength="6" autocapitalize="characters"'))+field("Tu nombre",input("name",profile?.name||"","","text",'required maxlength="80"'))+(h.get("claim")?'<input type="hidden" name="claim" value="'+A(h.get("claim"))+'">':field("Invitación personal (opcional)",input("claim","","Si ya estás registrado en la lista"))),"Entrar","join");
@@ -184,25 +200,50 @@ function manage(){
 async function copy(s){try{await navigator.clipboard.writeText(s);toast("Copiado")}catch{prompt("Copia este texto:",s)}}
 function shareClaim(s){const link=location.origin+location.pathname+"#code="+state.event.code+"&claim="+s.claim;claimLink=link;modal("Invitación personal",'<p>Envía este enlace a la persona para que se vincule a su registro, sin duplicar su nombre.</p><div class="secret">'+E(link)+'</div>'+button("Copiar invitación","copy-claim","","btn full"),"")}
 function splitEqual(ids,total){const n=ids.length;if(!n)throw Error("Selecciona al menos una persona.");const q=Math.floor(total/n),r=total%n;return ids.map((id,i)=>({id,amount:q+(i<r?1:0)}))}
-async function refreshList(){const r=await rpc("list");profile={name:r.name,admin:r.admin};list=r.events;render()}
+async function refreshList(){const r=await rpc("list");profile={name:r.name,admin:r.admin,username:r.username,pin_enabled:!!r.pin_enabled};list=r.events;render()}
 async function openEvent(id){state=await rpc("get",{event:id});tab="home";render();window.scrollTo(0,0)}
 async function change(action,payload={},options={}){
  if(busy)return;busy=true;try{const s=await rpc(action,{event:state.event.id,...payload});if(options.close!==false)closeModal();snap(s);if(s.claim)shareClaim(s);else toast(options.message||"Guardado")}catch(e){toast(e.message,true)}finally{busy=false}
 }
 async function enter(k,action,fields={}){
- if(busy)return;busy=true;try{let s;if(action==="join")s=await rpc("join",fields,k);else await rpc("whoami",{},k);saveKey(k);closeModal();await refreshList();if(s?.event){state=s;tab="home";render();if(!sessionStorage.getItem("parche-key-shown")){sessionStorage.setItem("parche-key-shown","1");modal("Guarda tu acceso",'<p>Ya estás en el evento. Copia tu clave privada para recuperar la cuenta si cambias de celular.</p>'+button("Copiar clave privada","copy-key","","btn full"),"")}}history.replaceState(null,"",location.pathname);toast("Acceso correcto")}catch(e){toast(e.message,true)}finally{busy=false}}
+ if(busy)return;busy=true;
+ try{
+   let s;
+   if(action==="join")s=await rpc("join",fields,k);
+   else if(action==="pin_login")await rpc("pin_login",fields,k);
+   else await rpc("whoami",{},k);
+   saveKey(k);closeModal();await refreshList();
+   const invite=new URLSearchParams(location.hash.slice(1));
+   if(s?.event){state=s;tab="home";render()}
+   history.replaceState(null,"",location.pathname+(action!=="join"&&invite.get("code")?location.hash:""));
+   toast("Acceso correcto");
+   if(!profile.pin_enabled)pinSetup();
+   else if(action!=="join"&&invite.get("code"))joinForm();
+ }catch(e){toast(e.message,true)}finally{busy=false}
+}
 document.addEventListener("submit",async e=>{
  const f=e.target;if(f.id!=="editor"&&f.id!=="join-form")return;e.preventDefault();if(busy)return;
  const vals=Object.fromEntries(new FormData(f)),kind=f.id==="join-form"?"join":f.dataset.kind;
  try{
- if(kind==="join"){await enter(key||randomKey(),"join",{code:String(vals.code).trim().toUpperCase(),name:String(vals.name).trim(),claim:vals.claim||""});return}
+ if(kind==="join"){await enter(profile&&key?key:randomKey(),"join",{code:String(vals.code).trim().toUpperCase(),name:String(vals.name).trim(),claim:vals.claim||""});return}
+ if(kind==="pin_login"){await enter(randomKey(),"pin_login",{username:String(vals.username||"").trim().toLowerCase(),pin:String(vals.pin||"")});return}
+ if(kind==="pin_setup"){
+   if(vals.pin!==vals.pin_confirm){toast("Los PIN no coinciden.",true);return}
+   busy=true;
+   try{
+     const updated=await rpc("pin_setup",{username:String(vals.username||"").trim().toLowerCase(),pin:String(vals.pin||""),current_pin:String(vals.current_pin||"")});
+     profile={...profile,...updated};closeModal();render();toast("Usuario y PIN guardados");
+     if(new URLSearchParams(location.hash.slice(1)).get("code")&&!state)joinForm();
+   }catch(err){toast(err.message,true)}finally{busy=false}
+   return;
+ }
  if(kind==="login"){await enter(String(vals.key).trim().toLowerCase(),"login");return}
  if(kind==="setup-login"){await enter(dlg.dataset.setupKey,"login");return}
  if(kind==="profile_save"){
    busy=true;
    try{
      const updated=await rpc("profile_save",{name:String(vals.name||"").trim()});
-     profile={name:updated.name,admin:updated.admin};
+     profile={...profile,name:updated.name,admin:updated.admin};
      closeModal();
      if(state){try{state=await rpc("get",{event:state.event.id})}catch{const own=state.people.find(p=>p.mine);if(own)own.name=updated.name;}}
      render();toast("Perfil actualizado");
@@ -249,6 +290,8 @@ document.addEventListener("click",async e=>{
  if(a==="profile-edit")return profileForm();
  if(a==="organizers")return organizers();
  if(a==="login")return login();
+ if(a==="pin-login")return pinLogin();
+ if(a==="pin-setup")return pinSetup();
  if(a==="admin-setup")return await adminSetup();
  if(a==="join")return joinForm();
  if(a==="event-new")return eventForm();
@@ -270,7 +313,12 @@ document.addEventListener("click",async e=>{
  if(a==="copy-setup-key")return copy(dlg.dataset.setupKey);
  if(a==="copy-setup-sql"){const hash=b.dataset.hash;if(!/^[a-f0-9]{64}$/.test(hash))throw Error("Huella inválida");return copy("insert into parche_private.accounts (key_hash, name, is_admin) values ('"+hash+"', 'Administrador', true);");}
  if(a==="copy-claim")return copy(claimLink);
- if(a==="logout"){if(confirm("¿Cerrar sesión? Guarda tu clave antes de continuar.")){saveKey("");profile=null;state=null;list=[];closeModal();render()}return}
+ if(a==="logout"){
+   if(!profile?.pin_enabled){toast("Configura tu usuario y PIN antes de salir.",true);return pinSetup()}
+   if(confirm("¿Cerrar sesión en este dispositivo?")){
+     if(busy)return;busy=true;try{await rpc("logout_device",{});saveKey("");profile=null;state=null;list=[];closeModal();render()}catch(err){toast("No se pudo cerrar sesión. "+err.message,true)}finally{busy=false}
+   }return
+ }
  if(a==="manage")return manage();
  if(a==="history"){modal("Historial",state.history.map(h=>'<div class="row"><div><strong>'+E(h.detail)+'</strong><small>'+E(h.actor)+' · '+new Date(h.created_at).toLocaleString("es-CO")+'</small></div></div>').join("")||empty("Sin cambios",""),"");return}
  if(a==="share-summary"){const l=ledger(),s=metrics();return copy("🎉 "+state.event.name+"\nPresupuesto: "+money(s.planned)+"\nComprado: "+money(s.spent)+"\nSin repartir: "+money(s.unallocated)+"\n\nCuentas:\n"+Object.values(l).map(x=>name(x.id)+": "+(x.balance<0?"paga ":x.balance>0?"recibe ":"al día ")+money(Math.abs(x.balance))).join("\n")+"\n\nTransferencias sugeridas:\n"+settlement(l).map(x=>name(x.sender)+" → "+name(x.recipient)+": "+money(x.amount)).join("\n"))}
@@ -283,5 +331,5 @@ document.addEventListener("click",async e=>{
 window.addEventListener("online",()=>{if($("#network"))$("#network").textContent="En línea";poll()});window.addEventListener("offline",()=>{if($("#network"))$("#network").textContent="Sin conexión"});
 async function poll(){if(busy||dlg.open||document.hidden||!profile||!navigator.onLine)return;try{if(state){const s=await rpc("get",{event:state.event.id});if(s.event.revision!==state.event.revision){state=s;render();toast("Evento actualizado")}}else{await refreshList()}}catch{}}
 setInterval(poll,12000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});
-(async()=>{render();if(key){try{await refreshList();const h=new URLSearchParams(location.hash.slice(1));if(h.get("code"))joinForm()}catch(e){toast("Recupera tu acceso si ya tenías cuenta.",true);profile=null;render()}}if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(()=>{})})();
+(async()=>{render();if(key){try{await refreshList();const h=new URLSearchParams(location.hash.slice(1));if(h.get("code"))joinForm();else if(!profile.pin_enabled&&!sessionStorage.getItem("parche-pin-prompted")){sessionStorage.setItem("parche-pin-prompted","1");pinSetup()}}catch(e){toast("Entra con usuario y PIN, o con tu clave de respaldo.",true);profile=null;render()}}if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(()=>{})})();
 })();</script></body></html>
